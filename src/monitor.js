@@ -66,6 +66,7 @@ class Monitor extends EventEmitter {
     this.config = config;
     this.cycle = 0;
     this.powerSamples = [];
+    this.lastOptional = {};
     if (!config || !config.host) {
       this.state = this._emptyState('unconfigured');
       this._emit();
@@ -110,7 +111,7 @@ class Monitor extends EventEmitter {
   // UDP packets get lost now and then: while online, a timed-out request is retried once.
   // While offline we fail fast so the error shows up quickly.
   async _call(method, params = { id: 0 }) {
-    const attempts = this.state.status === 'online' ? 2 : 1;
+    const attempts = this.state.status === 'online' || this.reachable ? 2 : 1;
     for (let i = 1; ; i++) {
       try {
         const { result } = await this.client.request(method, params);
@@ -138,9 +139,17 @@ class Monitor extends EventEmitter {
     }
   }
 
+  async _optionalOrLast(method) {
+    const result = await this._optional(method);
+    if (result !== undefined) this.lastOptional[method] = result;
+    else if (this.state.unsupported.includes(method)) delete this.lastOptional[method];
+    return this.lastOptional[method];
+  }
+
   async _poll() {
     const gen = this.generation;
     this.busy = true;
+    this.reachable = false; // set once the device answers in this poll; enables retries even on the first poll
     this.state.polling = true;
     this._emit();
     const st = this.state;
@@ -163,6 +172,7 @@ class Monitor extends EventEmitter {
       }
       if (gen !== this.generation) return;
       if (!es && !bat) throw firstErr;
+      this.reachable = true;
       if (firstErr) this.log('warn', firstErr.message);
 
       if (!st.device || this.cycle % 20 === 0) {
@@ -177,9 +187,11 @@ class Monitor extends EventEmitter {
       if (model && !/venus\s*d/i.test(model) && !st.unsupported.includes('PV.GetStatus')) {
         st.unsupported.push('PV.GetStatus');
       }
-      const mode = await this._optional('ES.GetMode');
-      const em = await this._optional('EM.GetStatus');
-      const pv = await this._optional('PV.GetStatus');
+      // The device drops a request now and then even after a retry. Mode, CT and PV change
+      // slowly, so a missed answer keeps the last known value instead of showing "unknown".
+      const mode = await this._optionalOrLast('ES.GetMode');
+      const em = await this._optionalOrLast('EM.GetStatus');
+      const pv = await this._optionalOrLast('PV.GetStatus');
       if (this.cycle % 10 === 0) st.wifi = (await this._optional('Wifi.GetStatus')) || st.wifi;
       if (gen !== this.generation) return;
 

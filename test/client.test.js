@@ -177,6 +177,29 @@ test('time remaining: discharge to reserve, charge to full, none when idle', () 
   assert.ok(Math.abs(estimateTime({ soc: 50, batRatedWh: 2000 }, -500, 0).minutes - 120) < 1e-9);
 });
 
+test('a dropped ES.GetMode keeps the last known mode instead of "unknown"', async () => {
+  const sim = await new Simulator({ host: '127.0.0.1', port: 0, model: 'VenusE', firmware: 155 }).start();
+  const handle = sim._handle.bind(sim);
+  let dropMode = false;
+  sim._handle = (buf, rinfo) => {
+    if (dropMode && JSON.parse(buf.toString()).method === 'ES.GetMode') return;
+    handle(buf, rinfo);
+  };
+  const m = new Monitor();
+  try {
+    m.configure({ host: '127.0.0.1', port: sim.port, pollSec: 0.2, timeoutSec: 0.2, localPort: 0, minGapMs: 0 });
+    const firstMode = (await waitFor(m, (s) => s.status === 'online' && s.data && s.data.mode, 3000)).data.mode;
+    dropMode = true;
+    const cycle = m.cycle;
+    const later = await waitFor(m, (s) => !s.polling && m.cycle >= cycle + 2, 5000);
+    assert.strictEqual(later.status, 'online');
+    assert.strictEqual(later.data.mode, firstMode);
+  } finally {
+    m.stop();
+    sim.stop();
+  }
+});
+
 (async () => {
   let failed = 0;
   for (const t of tests) {
