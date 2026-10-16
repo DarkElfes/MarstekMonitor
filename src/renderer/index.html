@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Marstek Monitor</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="6" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="19.5" y="10" width="2" height="4" rx="1" fill="currentColor"/><path d="M11.5 8.5 8.5 12.5h3l-1 3 3-4h-3z" fill="currentColor"/></svg>
+        <span data-i18n="appTitle"></span>
+      </div>
+      <div class="device-label" id="deviceLabel"></div>
+      <div class="spacer"></div>
+      <span class="pill" id="statusPill"><span class="dot"></span><span id="statusText"></span></span>
+      <span class="pill demo hidden" id="demoPill" data-i18n="demo"></span>
+      <span class="updated" id="updatedText"></span>
+      <button class="icon-btn" id="refreshBtn" data-i18n-title="refresh"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button data-lang="uk">UA</button><button data-lang="en">EN</button>
+      </div>
+      <button class="icon-btn" id="settingsBtn" data-i18n-title="settings"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </header>
+
+    <main>
+      <!-- Not configured -->
+      <section class="welcome hidden" id="welcome">
+        <h1 data-i18n="welcomeTitle"></h1>
+        <p class="muted" data-i18n="welcomeText"></p>
+        <ol>
+          <li data-i18n="welcomeStep1"></li>
+          <li data-i18n="welcomeStep2"></li>
+          <li data-i18n="welcomeStep3"></li>
+        </ol>
+        <div class="actions">
+          <button class="btn primary" id="welcomeDiscover" data-i18n="discover"></button>
+          <button class="btn" id="welcomeIp" data-i18n="enterIp"></button>
+          <button class="btn" id="welcomeDemo" data-i18n="tryDemo"></button>
+        </div>
+      </section>
+
+      <!-- Offline / connecting banner -->
+      <section class="banner hidden" id="banner">
+        <div class="banner-head">
+          <div class="spinner hidden" id="bannerSpinner"></div>
+          <svg id="bannerIcon" viewBox="0 0 24 24" width="26" height="26"><path d="M12 3 2 21h20zM12 10v5M12 18v.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div>
+            <h2 id="bannerTitle"></h2>
+            <div class="banner-error" id="bannerError"></div>
+            <div class="muted small" id="bannerRetry"></div>
+          </div>
+          <div class="spacer"></div>
+          <button class="btn primary" id="retryBtn" data-i18n="retryNow"></button>
+          <button class="btn" id="bannerSettings" data-i18n="settings"></button>
+        </div>
+        <details class="hints" id="hints" open>
+          <summary data-i18n="hintsTitle"></summary>
+          <ul>
+            <li data-i18n="hint1"></li>
+            <li data-i18n="hint2"></li>
+            <li data-i18n="hint3"></li>
+            <li data-i18n="hint4"></li>
+            <li data-i18n="hint5"></li>
+          </ul>
+        </details>
+      </section>
+
+      <div class="stale hidden" id="staleNote"></div>
+
+      <!-- Dashboard -->
+      <section class="grid hidden" id="dashboard">
+        <article class="card soc-card">
+          <h3 data-i18n="soc"></h3>
+          <div class="soc-wrap">
+            <svg viewBox="0 0 120 120" class="ring">
+              <circle cx="60" cy="60" r="52" class="ring-bg" />
+              <circle cx="60" cy="60" r="52" class="ring-fg" id="socRing" />
+            </svg>
+            <div class="soc-value"><span id="socValue">—</span><small>%</small></div>
+          </div>
+          <div class="kv"><span data-i18n="remaining"></span><b id="socWh">—</b></div>
+          <div class="flags" id="socFlags"></div>
+        </article>
+
+        <article class="card">
+          <h3 data-i18n="batPower"></h3>
+          <div class="big" id="batPower">—</div>
+          <div class="state" id="batState"></div>
+          <div class="muted small" data-i18n="signHint"></div>
+          <div class="muted small estimate hidden" id="batEstimated" data-i18n="batEstimated"></div>
+        </article>
+
+        <article class="card">
+          <h3 data-i18n="grid"></h3>
+          <div class="big" id="gridPower">—</div>
+          <div class="state" id="gridState"></div>
+          <div class="phases" id="gridPhases"></div>
+          <div class="muted small" data-i18n="gridSignHint"></div>
+        </article>
+
+        <article class="card">
+          <h3 data-i18n="pv"></h3>
+          <div class="big" id="pvPower">—</div>
+          <div class="muted small" id="pvDetail"></div>
+        </article>
+
+        <article class="card">
+          <h3 data-i18n="inverter"></h3>
+          <div class="kv"><span data-i18n="ongrid"></span><b id="ongrid">—</b></div>
+          <div class="kv"><span data-i18n="offgrid"></span><b id="offgrid">—</b></div>
+          <div class="muted small" data-i18n="ongridSignHint"></div>
+        </article>
+
+        <article class="card">
+          <h3 data-i18n="mode"></h3>
+          <div class="mode" id="modeValue">—</div>
+        </article>
+
+        <article class="card">
+          <h3 data-i18n="temperature"></h3>
+          <div class="big" id="tempValue">—</div>
+        </article>
+
+        <article class="card wide">
+          <h3 id="historyTitle"></h3>
+          <svg id="chart" class="chart" viewBox="0 0 600 160" preserveAspectRatio="none"></svg>
+          <div class="legend">
+            <span class="lg lg-bat" data-i18n="legendBat"></span>
+            <span class="lg lg-grid" data-i18n="legendGrid"></span>
+            <span class="lg lg-pv" data-i18n="legendPv"></span>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3 data-i18n="totals"></h3>
+          <div class="kv"><span data-i18n="totalPv"></span><b id="totPv">—</b></div>
+          <div class="kv"><span data-i18n="totalGridOut"></span><b id="totOut">—</b></div>
+          <div class="kv"><span data-i18n="totalGridIn"></span><b id="totIn">—</b></div>
+          <div class="kv"><span data-i18n="totalLoad"></span><b id="totLoad">—</b></div>
+        </article>
+
+        <article class="card">
+          <h3 data-i18n="device"></h3>
+          <div class="kv"><span data-i18n="model"></span><b id="devModel">—</b></div>
+          <div class="kv"><span data-i18n="firmware"></span><b id="devFw">—</b></div>
+          <div class="kv"><span data-i18n="address"></span><b id="devAddr">—</b></div>
+          <div class="kv"><span data-i18n="wifi"></span><b id="devWifi">—</b></div>
+          <div class="kv"><span data-i18n="localPort"></span><b id="devLocalPort">—</b></div>
+        </article>
+      </section>
+
+      <details class="logbox" id="logBox">
+        <summary><span data-i18n="log"></span> <button class="link" id="openLog" data-i18n="openLogFile"></button></summary>
+        <pre id="logPre"></pre>
+      </details>
+    </main>
+
+    <!-- Settings drawer -->
+    <div class="overlay hidden" id="overlay"></div>
+    <aside class="drawer hidden" id="drawer" aria-modal="true" role="dialog">
+      <h2 data-i18n="settingsTitle"></h2>
+      <form id="settingsForm" novalidate>
+        <label class="check"><input type="checkbox" id="fDemo" /> <span data-i18n="demoLabel"></span></label>
+        <fieldset id="realFields">
+          <label><span data-i18n="ipLabel"></span>
+            <input id="fHost" autocomplete="off" spellcheck="false" />
+          </label>
+          <div class="field-error hidden" id="ipError" data-i18n="invalidIp"></div>
+          <div class="discover-row">
+            <button type="button" class="btn" id="discoverBtn" data-i18n="discover"></button>
+            <span class="muted small" id="discoverStatus"></span>
+          </div>
+          <ul class="found" id="foundList"></ul>
+          <label><span data-i18n="portLabel"></span><input id="fPort" type="number" min="1" max="65535" /></label>
+          <label><span data-i18n="localPortLabel"></span><input id="fLocalPort" spellcheck="false" /></label>
+          <div class="muted small" data-i18n="localPortHint"></div>
+        </fieldset>
+        <label><span data-i18n="pollLabel"></span><input id="fPoll" type="number" min="3" max="3600" /></label>
+        <div class="muted small" data-i18n="pollHint"></div>
+        <label><span data-i18n="timeoutLabel"></span><input id="fTimeout" type="number" min="0.5" max="30" step="0.5" /></label>
+        <div class="drawer-actions">
+          <button type="button" class="btn" id="cancelBtn" data-i18n="cancel"></button>
+          <button type="submit" class="btn primary" data-i18n="save"></button>
+        </div>
+      </form>
+    </aside>
+
+    <script src="i18n.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
