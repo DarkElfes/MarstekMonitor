@@ -6,6 +6,27 @@ const { MarstekClient } = require('./marstek');
 const { scaleObject, normalizeBattery } = require('./scaling');
 
 const MAX_BACKOFF_MS = 60000;
+const POWER_AVG_MS = 5 * 60000;
+const IDLE_W = 20;
+const DEFAULT_RESERVE_SOC = 10;
+
+// The Open API has no "time remaining" field, so it is computed here:
+//   discharging: (remaining Wh − reserve SOC × rated Wh) / |avg power|
+//   charging:    (rated Wh − remaining Wh) / avg power
+// Inverter losses and the slower charge near 100 % are ignored, so it is an estimate.
+// Returns { kind: 'discharge' | 'charge', minutes, targetSoc, avgPower } or null.
+function estimateTime(d, avgPower, reserveSoc) {
+  if (!d || avgPower == null || Math.abs(avgPower) < IDLE_W) return null;
+  const rated = d.batRatedWh;
+  if (!(rated > 0)) return null;
+  const remaining = d.batRemainingWh != null ? d.batRemainingWh : d.soc != null ? (d.soc / 100) * rated : null;
+  if (remaining == null) return null;
+  if (avgPower < 0) {
+    const usable = remaining - (reserveSoc / 100) * rated;
+    return { kind: 'discharge', minutes: Math.max(0, (usable / -avgPower) * 60), targetSoc: reserveSoc, avgPower };
+  }
+  return { kind: 'charge', minutes: Math.max(0, ((rated - remaining) / avgPower) * 60), targetSoc: 100, avgPower };
+}
 
 class Monitor extends EventEmitter {
   constructor(log = () => {}) {
@@ -44,6 +65,7 @@ class Monitor extends EventEmitter {
     this.busy = false; // an in-flight poll of the old config is abandoned (its client is closed)
     this.config = config;
     this.cycle = 0;
+    this.powerSamples = [];
     if (!config || !config.host) {
       this.state = this._emptyState('unconfigured');
       this._emit();
@@ -169,6 +191,8 @@ class Monitor extends EventEmitter {
         em,
         pv,
       });
+      this._addPowerSample(st.data.batPower);
+      st.data.eta = estimateTime(st.data, this._avgPower(), this.config.reserveSoc ?? DEFAULT_RESERVE_SOC);
       if (st.status !== 'online') this.log('info', `Connected to ${st.target}${model ? ` (${model}, fw ${fw})` : ''}`);
       st.status = 'online';
       st.failures = 0;
@@ -189,6 +213,22 @@ class Monitor extends EventEmitter {
         this._emit();
       }
     }
+  }
+
+  _addPowerSample(p) {
+    const now = Date.now();
+    if (p != null) this.powerSamples.push({ t: now, p });
+    while (this.powerSamples.length && this.powerSamples[0].t < now - POWER_AVG_MS) this.powerSamples.shift();
+  }
+
+  // Average battery power over the last few minutes, so the time estimate does not jump
+  // with every kettle switched on. If the direction just flipped, only the newest sample counts.
+  _avgPower() {
+    const s = this.powerSamples;
+    if (!s.length) return null;
+    const last = s[s.length - 1].p;
+    const same = s.filter((x) => Math.sign(x.p) === Math.sign(last));
+    return same.reduce((a, x) => a + x.p, 0) / same.length;
   }
 
   _build({ es, bat, mode, em, pv }) {
@@ -254,4 +294,4 @@ class Monitor extends EventEmitter {
   }
 }
 
-module.exports = { Monitor };
+module.exports = { Monitor, estimateTime, DEFAULT_RESERVE_SOC };

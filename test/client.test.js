@@ -4,7 +4,7 @@
 
 const assert = require('assert');
 const { MarstekClient, discover } = require('../src/marstek');
-const { Monitor } = require('../src/monitor');
+const { Monitor, estimateTime } = require('../src/monitor');
 const { Simulator } = require('../src/simulator');
 const { scale, unscale, normalizeBattery } = require('../src/scaling');
 
@@ -160,6 +160,21 @@ test('VenusE 3.0 without bat_power: monitor estimates it from AC power', async (
     m.stop();
     sim.stop();
   }
+});
+
+test('time remaining: discharge to reserve, charge to full, none when idle', () => {
+  // Real device numbers: 2365 Wh of 5120 Wh, ~290 W out, 10 % reserve -> (2365 - 512) / 290 h ≈ 383 min
+  const d = { soc: 46, batRemainingWh: 2365, batRatedWh: 5120 };
+  const dis = estimateTime(d, -290, 10);
+  assert.strictEqual(dis.kind, 'discharge');
+  assert.ok(Math.abs(dis.minutes - ((2365 - 512) / 290) * 60) < 1e-9);
+  const ch = estimateTime(d, 1000, 10);
+  assert.strictEqual(ch.kind, 'charge');
+  assert.ok(Math.abs(ch.minutes - ((5120 - 2365) / 1000) * 60) < 1e-9);
+  assert.strictEqual(estimateTime(d, 5, 10), null);
+  assert.strictEqual(estimateTime({ soc: 5, batRemainingWh: 256, batRatedWh: 5120 }, -300, 10).minutes, 0);
+  // Without bat_capacity it falls back to SOC x rated.
+  assert.ok(Math.abs(estimateTime({ soc: 50, batRatedWh: 2000 }, -500, 0).minutes - 120) < 1e-9);
 });
 
 (async () => {

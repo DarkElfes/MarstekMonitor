@@ -11,6 +11,7 @@ const DEFAULTS = {
   port: 30000,
   pollSec: 15,
   timeoutSec: 4,
+  reserveSoc: 10,
   localPort: 'auto',
   lang: 'uk',
   demo: false,
@@ -60,6 +61,7 @@ function sanitize(input) {
   s.localPort = s.localPort === 'auto' || s.localPort === '' ? 'auto' : clampInt(s.localPort, 0, 65535, 0);
   s.lang = s.lang === 'en' ? 'en' : 'uk';
   s.demo = !!s.demo;
+  s.reserveSoc = clampInt(s.reserveSoc, 0, 90, DEFAULTS.reserveSoc);
   return s;
 }
 
@@ -85,7 +87,7 @@ async function applySettings() {
   const target = settings.demo
     ? { host: '127.0.0.1', port: simulator.port, localPort: 0 }
     : { host: settings.host, port: settings.port, localPort: settings.localPort };
-  monitor.configure({ ...target, pollSec: settings.demo ? Math.min(settings.pollSec, 5) : settings.pollSec, timeoutSec: settings.timeoutSec });
+  monitor.configure({ ...target, pollSec: settings.demo ? Math.min(settings.pollSec, 5) : settings.pollSec, timeoutSec: settings.timeoutSec, reserveSoc: settings.reserveSoc });
 }
 
 function createWindow() {

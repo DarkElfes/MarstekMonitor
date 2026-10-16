@@ -123,6 +123,7 @@
     const bs = d.batPower == null ? '' : d.batPower > 5 ? 'charging' : d.batPower < -5 ? 'discharging' : 'idle';
     $('batState').className = `state ${bs}`;
     $('batState').textContent = bs ? t(bs) : '';
+    renderEta(d.eta, bs);
 
     // Grid / CT
     const ct = d.ct;
@@ -169,6 +170,27 @@
     const w = state.wifi;
     $('devWifi').textContent = w ? `${w.ssid || dev.wifi_name || '—'}${w.rssi != null ? ` · ${w.rssi} dBm` : ''}` : dev.wifi_name || '—';
     $('devLocalPort').textContent = state.localPort ?? '—';
+  }
+
+  const fmtDuration = (min) => {
+    if (min >= 72 * 60) return t('dOnly', { d: Math.floor(min / 1440) });
+    const h = Math.floor(min / 60);
+    // Round to 5 min: the estimate is not more precise than that.
+    const m = Math.round((min % 60) / 5) * 5;
+    if (m === 60) return t('hm', { h: h + 1, m: 0 });
+    return h ? t('hm', { h, m }) : t('mOnly', { m: Math.max(1, Math.round(min)) });
+  };
+
+  function renderEta(eta, batState) {
+    const el = $('batEta');
+    el.title = eta ? t('etaTitle', { p: fmtWplain(eta.avgPower) }) : '';
+    if (eta) {
+      el.className = 'eta';
+      el.textContent = eta.kind === 'discharge' ? t('etaDischarge', { soc: eta.targetSoc, time: fmtDuration(eta.minutes) }) : t('etaCharge', { time: fmtDuration(eta.minutes) });
+    } else {
+      el.className = 'eta idle';
+      el.textContent = batState === 'idle' ? t('etaIdle') : '';
+    }
   }
 
   function pushHistory() {
@@ -233,6 +255,7 @@
     $('fLocalPort').value = settings.localPort;
     $('fPoll').value = settings.pollSec;
     $('fTimeout').value = settings.timeoutSec;
+    $('fReserve').value = settings.reserveSoc;
     $('ipError').classList.add('hidden');
     $('fHost').classList.remove('invalid');
     syncDemoFields();
@@ -265,6 +288,7 @@
       localPort: $('fLocalPort').value.trim() || 'auto',
       pollSec: $('fPoll').value,
       timeoutSec: $('fTimeout').value,
+      reserveSoc: $('fReserve').value,
       lang,
     });
     history.length = 0;

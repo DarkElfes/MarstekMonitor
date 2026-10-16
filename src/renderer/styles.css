@@ -185,3 +185,5 @@ fieldset:disabled { opacity: 0.45; }
 .found li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; margin-bottom: 6px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
 .found .muted { font-size: 12px; }
 .drawer-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.eta { font-size: 15px; font-weight: 600; margin: 0 0 6px; font-variant-numeric: tabular-nums; }
+.eta.idle { color: var(--muted); font-weight: 400; font-size: 13px; }
