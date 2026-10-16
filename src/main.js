@@ -168,6 +168,11 @@ function scheduleScreenshot() {
   setTimeout(async () => {
     const img = await win.webContents.capturePage();
     fs.writeFileSync(file, img.toPNG());
+    // Text of the live DOM next to the image, to tell a stale capture from a UI that did not update.
+    const text = await win.webContents.executeJavaScript(
+      `[document.getElementById('statusText').textContent, document.getElementById('updatedText').textContent, document.getElementById('modeValue').textContent, document.getElementById('batEta').textContent].join(' | ')`
+    );
+    fs.writeFileSync(file.replace(/\.png$/i, '.txt'), text);
     app.quit();
   }, Number(delay) || 4000);
 }
