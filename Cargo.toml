@@ -1,0 +1,34 @@
+[package]
+name = "marstek-monitor"
+version = "0.2.0"
+description = "Local-network monitor for Marstek Venus C/D/E batteries (Marstek Open API over UDP)"
+edition = "2024"
+license = "MIT"
+publish = false
+default-run = "marstek-monitor"
+
+[features]
+# Lets a script click through the real window and take screenshots (debug builds only, see gpui_kit::driver)
+driver = ["gpui-kit/driver"]
+
+[dependencies]
+async-channel = "2"
+fastrand = "2"
+gpui-kit = "1.2"                    # GPUI plus its shadcn-style component library
+if-addrs = "0.15"
+jiff = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[build-dependencies]
+winresource = "0.1"
+
+# Dependencies are optimised even in debug builds: an unoptimised GPUI is noticeably slow
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "abort"

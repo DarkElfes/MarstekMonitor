@@ -1,0 +1,4 @@
+# The C runtime is linked in, so the app starts on a PC without the Visual C++ Redistributable.
+# The main thread lays out the whole window and needs more than the default 1 MB of stack on Windows.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/STACK:8388608"]

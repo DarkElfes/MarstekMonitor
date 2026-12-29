@@ -1,165 +1,119 @@
 # Marstek Monitor
 
-Настільний застосунок (Windows, Electron) для моніторингу домашніх батарей **Marstek Venus C / D / E** у локальній мережі.
-Він працює напряму через **Marstek Open API (Local API)**: JSON-RPC поверх UDP, порт 30000. Хмара не потрібна.
-Це власна альтернатива [MarsTip](https://github.com/jsys/marstip).
-
-*English summary below.*
+A Windows desktop app that monitors **Marstek Venus C / D / E** home batteries over the local network, written in Rust with [GPUI](https://gpui.rs).
+It talks to the battery directly through the **Marstek Open API (Local API)**: JSON-RPC over UDP, port 30000. No cloud needed.
+A personal alternative to [MarsTip](https://github.com/jsys/marstip).
 
 ![dashboard](docs/dashboard.png)
 
-## Можливості
+## Features
 
-- **Пошук пристроїв** UDP-broadcast-ом (`Marstek.GetDevice`) по всіх мережевих інтерфейсах, а також **ручне введення IP**. Налаштування зберігаються.
-- **Дашборд**: SOC %, залишок/номінальна ємність, потужність батареї (заряд/розряд), **скільки залишилось** до резерву або до повного заряду, мережа з CT-лічильника (по фазах A/B/C), PV (Venus D), on-grid/off-grid (EPS), режим роботи, температура, лічильники енергії, Wi‑Fi, графік потужності за 10 хв.
-- **Зрозумілий стан «немає зв'язку»**: банер з текстом помилки (напр. `ES.GetStatus: no response from 192.168.1.50:30000 within 4s`), відлік до наступної спроби, кнопка «Повторити зараз», підказки, що перевірити. Останні отримані дані лишаються на екрані з позначкою «застарілі». Порожнього вікна, як у MarsTip, не буває.
-- Автооновлення (типово кожні 15 с), експоненційна затримка повторів при збоях (до 60 с).
-- **Українська та англійська** мови, темна тема.
-- **Демо-режим** із вбудованим симулятором і окремий **мок-сервер** `npm run mock` — можна запускати та перевіряти без справжньої батареї.
-- Журнал у вікні та у файлі `%APPDATA%\marstek-monitor\marstek-monitor.log`.
+- **Device discovery** by UDP broadcast (`Marstek.GetDevice`) on every network interface, or a manual IP address.
+- **Dashboard**: SOC, remaining/rated capacity, battery power, **time left** to the reserve or until full, grid power from the CT meter (with phases), PV (Venus D), on-grid/off-grid (EPS), operating mode, temperature, energy counters, Wi‑Fi, and a power chart of the last 10 minutes.
+- **A clear offline state**: the exact error (e.g. `ES.GetStatus: no response from 192.168.1.50:30000 within 4s`), a countdown to the next attempt, "Retry now" and things to check. The last received data stays on screen, marked as stale.
+- Automatic refresh (every 15 s by default), with exponential back-off up to 60 s while the battery does not answer.
+- **Demo mode** with a built-in simulator, and the same simulator as a separate program.
+- A log in the window and in `%APPDATA%\marstek-monitor\marstek-monitor.log`.
 
-Застосунок **лише читає** дані (методи `*.GetStatus`, `ES.GetMode`, `Marstek.GetDevice`); він нічого не змінює в налаштуваннях батареї.
+The app **only reads** (`*.GetStatus`, `ES.GetMode`, `Marstek.GetDevice`); it never changes the battery's settings.
 
-## Як увімкнути Local API (Open API) у застосунку Marstek
+## Enabling the Local API
 
-1. Батарея має бути підключена до домашньої мережі (Wi‑Fi або Ethernet) і прив'язана до вашого акаунта в застосунку **Marstek**.
-2. У застосунку відкрийте пристрій → налаштування пристрою → пункт **Open API / Local API** (назва може трохи відрізнятися залежно від версії застосунку та прошивки).
-3. Увімкніть його і залиште **UDP-порт 30000** (за специфікацією можна обрати інший, але більшість інтеграцій і частина прошивок працюють лише з 30000).
-4. Бажано закріпити за батареєю постійну IP-адресу в роутері (DHCP reservation).
+1. Connect the battery to the home network (Wi‑Fi or Ethernet) and to your account in the **Marstek** app.
+2. In the app open the device → device settings → **Open API / Local API** (the name varies with app and firmware versions).
+3. Turn it on and keep **UDP port 30000**: the spec allows others, but part of the firmware works with 30000 only.
+4. Preferably reserve the battery's IP address in the router.
 
-Якщо такого пункту немає — оновіть прошивку батареї через застосунок Marstek: Local API з'явився в нових версіях прошивки.
+If there is no such item, update the battery's firmware in the Marstek app.
 
-> Увага (з документації Marstek): увімкнення Open API може вимикати деякі вбудовані функції пристрою, щоб уникнути конфліктів команд.
+> From the Marstek documentation: enabling the Open API may turn off some built-in functions of the device to avoid conflicting commands.
 
-## Запуск
+## Installing
 
-Потрібен Node.js 18+ (перевірено на Node 26, Electron 44).
+Run `Marstek-Monitor-Setup-<version>.exe` (see [Building](#building)). It installs for the current user, without administrator rights.
+If the old Electron version (0.1) is installed, the installer offers to remove it; the settings are shared and stay.
 
-```bash
-npm install
+The installer is not signed, so SmartScreen may warn on the first start ("More info" → "Run anyway"). Windows Firewall may ask about network access: allow it for private networks.
+
+## Building
+
+Needs the Visual Studio C++ build tools and [rustup](https://rustup.rs), which picks the Rust version from `rust-toolchain.toml`.
+
+```powershell
+cargo run --release              # the app
+cargo run --release -- --demo    # with the built-in simulator
+cargo test
 ```
 
-```bash
-npm start
+The installer also needs NSIS 3 (`winget install NSIS.NSIS`) and ends up in `target\installer`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
 ```
 
-Перший запуск покаже екран «Підключіть батарею Marstek» з трьома варіантами: **Знайти пристрої**, **Ввести IP**, **Демо-режим**.
+### The simulator
 
-Запуск одразу в демо-режимі (вбудований симулятор Venus D):
+A fake battery on the network, with every documented method, changing values and the quirks of the real one:
 
-```bash
-npm run demo
+```powershell
+cargo run --bin marstek-simulator -- --model "VenusE 3.0" --fw 148
 ```
 
-### Мок-сервер (фейкова батарея)
+| Option | Meaning |
+|---|---|
+| `--port 30000`, `--host 0.0.0.0` | Where to listen |
+| `--model VenusE`, `--fw 155` | `VenusD` has PV; `"VenusE 3.0"` has no `bat_power` |
+| `--gap 800` | Ignore requests sooner than 800 ms after the last reply, like the real device |
+| `--drop 0.2` | Lose 20 % of the requests |
+| `--silent` | Never answer |
 
-Окремий процес, що відповідає як справжній пристрій (усі методи з документації, реалістичні змінні значення, помилка `-32601` для непідтримуваних методів):
+Run it on another PC and discovery finds it. On the same PC enter `127.0.0.1` and set the local port to `0`.
 
-```bash
-npm run mock
-```
+## Settings
 
-Параметри: `node src/simulator.js --port 30000 --host 0.0.0.0 --model VenusE --fw 155 --gap 800 --drop 0.2 --silent`
-
-- `--model "VenusE 3.0" --fw 148` — поводиться як реальна VenusE 3.0 (без `bat_power` у `ES.GetStatus`);
-- `--gap 800` — ігнорує запити, що прийшли раніше ніж через 800 мс після попередньої відповіді (як справжній пристрій);
-- `--drop 0.2` — губить 20 % запитів;
-- `--silent` — не відповідає взагалі (сценарій тайм-ауту, як у MarsTip з `os error 10060`).
-
-Мок можна запустити на іншому ПК у мережі — тоді його знайде звичайний пошук пристроїв. На тому ж ПК вкажіть у налаштуваннях IP `127.0.0.1` (або просто використайте демо-режим).
-
-### Тести
-
-```bash
-npm test
-```
-
-Наскрізні перевірки клієнта та монітора проти симулятора (без Electron): читання даних, `-32601`, тайм-аут, пошук, перехід онлайн → офлайн → відновлення, втрата пакетів, пауза між запитами, масштабування значень, оцінка `bat_power`.
-
-## Збірка Windows .exe
-
-```bash
-npm run dist
-```
-
-У теці `dist/` з'являться:
-
-- `Marstek Monitor Setup 0.1.0.exe` — інсталятор (NSIS);
-- `MarstekMonitor-0.1.0-portable.exe` — портативна версія без встановлення.
-
-Збірка не підписана, тому Windows SmartScreen може попередити при першому запуску («Докладніше» → «Виконати в будь-якому разі»).
-
-## Налаштування
-
-| Поле | Типово | Опис |
+| Field | Default | |
 |---|---|---|
-| IP-адреса батареї | — | IPv4 пристрою |
-| UDP-порт пристрою | 30000 | Порт, заданий у застосунку Marstek |
-| Інтервал опитування | 15 с | Мінімум 3 с. Один цикл опитування — це 4–6 запитів з паузою ≈1 с між ними |
-| Тайм-аут відповіді | 4 с | Скільки чекати відповіді на один запит |
-| Резерв SOC | 10 % | Нижня межа розряду, до якої рахується «скільки залишилось». Вкажіть те саме, що в застосунку Marstek |
-| Локальний порт | `auto` | `auto` = спершу порт пристрою (30000), якщо зайнятий — випадковий; `0` = завжди випадковий |
-| Демо-режим | вимк. | Вбудований симулятор замість батареї |
+| Battery IP address | — | IPv4 |
+| Device UDP port | 30000 | As set in the Marstek app |
+| Local port | `auto` | The device port first, a random one if it is taken; `0` = always random |
+| Poll interval | 15 s | At least 3 s. One poll is 4–7 requests with a pause of 1 s between them |
+| Reserve SOC | 10 % | The discharge floor "time left" counts down to. Use the value from the Marstek app |
+| Response timeout | 4 s | Per request |
+| Demo mode | off | The simulator instead of a battery |
 
-Файли: `%APPDATA%\marstek-monitor\settings.json` і `marstek-monitor.log`.
+They are stored in `%APPDATA%\marstek-monitor\settings.json`.
 
-## Якщо немає зв'язку
+## Protocol notes from a real device
 
-1. Local API увімкнено в застосунку Marstek, порт збігається.
-2. ПК і батарея в одній підмережі (не гостьова Wi‑Fi, без ізоляції клієнтів у роутері).
-3. IP батареї не змінився.
-4. Брандмауер Windows дозволяє UDP для «Marstek Monitor» / Electron (при першому запуску Windows може запитати дозвіл — дозвольте для приватних мереж).
-5. Подивіться журнал (внизу вікна) — там точний метод і причина помилки.
+Measured on a **VenusE 3.0, firmware 148**:
 
-## Особливості протоколу, знайдені на справжньому пристрої
+- **It ignores a request that comes right after the previous answer.** Without a pause every second request times out; with 1 s all succeed. So requests go strictly one at a time with a pause of 1 s, and a timed-out one is retried once while online.
+- **`ES.GetStatus` has no `bat_power`.** The battery power is then estimated from the AC side, `pv − ongrid − offgrid`, and shown with "≈".
+- `bat_capacity` is already in Wh and `bat_temp` in °C (the factors of the HA integration for HW 3.0 / fw ≥ 139 do not apply). Old HW 2.0 firmware (< 154) is scaled by the table of the HA integration, and capacity and temperature are checked for plausibility.
+- `EM.GetStatus` also returns `input_energy` / `output_energy`, which are not documented.
+- `PV.GetStatus` on a Venus E answers `-32601 Method not found`: only Venus D has PV.
 
-Перевірено на **VenusE 3.0, прошивка 148**:
+**Time left** is not part of the API. It is computed from the average battery power of the last 5 minutes: `(remaining − reserve) / |power|` while discharging, `(rated − remaining) / power` while charging. Inverter losses and the slower charge near 100 % are ignored. Below 20 W no time is shown.
 
-- **Пристрій ігнорує запит, що надходить одразу після попередньої відповіді.** Без паузи кожен другий запит закінчується тайм-аутом; з паузою 1 с — усі успішні. Тому клієнт надсилає запити строго по одному з паузою ≥1 с (`minGapMs`), а при тайм-ауті в онлайн-стані повторює запит один раз. Найімовірніше, саме через відсутність паузи MarsTip отримував тайм-аути.
-- **`ES.GetStatus` не містить `bat_power`.** Тоді потужність батареї оцінюється з AC-боку: `pv − ongrid − offgrid` і показується зі знаком «≈» та поясненням.
-- `bat_capacity` уже в Wh, `bat_temp` — у °C (коефіцієнти з HA-інтеграції для HW 3.0 / fw ≥ 139 тут не підходять). Для старих прошивок HW 2.0 (< 154, де `bat_power` в деціватах тощо) застосовується таблиця масштабів з HA-інтеграції, а ємність і температура додатково перевіряються на правдоподібність (ємність ≈ SOC × номінал).
-- `EM.GetStatus` повертає також поля `input_energy` / `output_energy`, яких немає в документації.
-- `PV.GetStatus` на Venus E → помилка `-32601 Method not found` (PV є лише у Venus D).
+**Signs**: battery power > 0 is charging, CT power > 0 is importing from the grid.
 
-### Скільки залишилось
+Sources: [Marstek Device Open API Rev 1.0 (PDF)](https://github.com/jsys/marstip/blob/main/MarstekDeviceOpenApi.pdf), [ha-marstek-local-api](https://github.com/jaapp/ha-marstek-local-api), [MarsTip](https://github.com/jsys/marstip).
 
-API Marstek не передає залишок часу (такого поля немає в жодному методі), тому застосунок рахує його сам за середньою потужністю батареї за останні 5 хв:
-
-- розряд: `(залишок Wh − резерв % × номінал Wh) / |потужність|`;
-- заряд: `(номінал Wh − залишок Wh) / потужність`.
-
-Втрати інвертора і повільніший заряд біля 100 % не враховуються, тому це оцінка (округлено до 5 хв). Якщо батарея в простої (< 20 W), час не показується.
-
-Знаки: `bat_power` > 0 — заряд, < 0 — розряд (як в HA-інтеграції); CT `total_power` > 0 — споживання з мережі, < 0 — віддача.
-
-## Джерела протоколу
-
-- Marstek Device Open API, Rev 1.0 (2025‑08‑09) — PDF лежить у репозиторії MarsTip: <https://github.com/jsys/marstip/blob/main/MarstekDeviceOpenApi.pdf>
-- Home Assistant інтеграція: <https://github.com/jaapp/ha-marstek-local-api> (паузи між запитами, масштабування за прошивкою, прив'язка до порту 30000)
-- MarsTip: <https://github.com/jsys/marstip>
-
-Використані методи: `Marstek.GetDevice`, `ES.GetStatus`, `Bat.GetStatus`, `ES.GetMode`, `EM.GetStatus`, `PV.GetStatus`, `Wifi.GetStatus`.
-
-## Структура
+## Code
 
 ```
-src/
-  main.js        Electron main: вікно, IPC, налаштування, журнал, демо-симулятор
-  preload.js     безпечний міст до UI (contextIsolation, sandbox)
-  marstek.js     UDP JSON-RPC клієнт + broadcast-пошук
-  monitor.js     цикл опитування, стан online/offline/connecting, повтори
-  scaling.js     масштабування значень за моделлю/прошивкою
-  simulator.js   фейковий пристрій (мок-сервер / демо)
-  renderer/      UI: index.html, app.js, i18n.js, styles.css
-test/client.test.js
+src/lib.rs            everything below the window
+  protocol.rs         UDP JSON-RPC client and discovery
+  monitor.rs          the poll loop: online/offline, retries, back-off, time left
+  scaling.rs          units by model and firmware
+  simulator.rs        the fake device
+  settings.rs         settings.json
+src/main.rs           the window (GPUI + gpui-component)
+  app/                dashboard, chart, settings sheet
+  theme.rs            shadcn/ui neutral dark
+src/bin/              marstek-simulator
+tests/                client and monitor against the simulator over real UDP
+installer/            NSIS script and its build
 ```
 
----
-
-## English summary
-
-Electron desktop app that monitors Marstek Venus C/D/E batteries over the LAN using the Marstek Open API (JSON-RPC over UDP port 30000): broadcast discovery plus manual IP, dashboard (SOC, battery/grid/PV power, mode, temperature, energy counters), clear offline state with error text, retry countdown and "Retry now", Ukrainian/English UI, dark theme, built-in demo mode and a standalone mock device (`npm run mock`).
-
-- Enable **Open API / Local API** for the device in the Marstek app (port 30000).
-- `npm install`, `npm start` (or `npm run demo`), `npm test`, `npm run dist` for a Windows installer + portable exe in `dist/`.
-- Real-device findings (VenusE 3.0, fw 148): needs ~1 s between requests (otherwise every other request is dropped), `ES.GetStatus` has no `bat_power` (estimated from AC power instead), `bat_capacity` is already in Wh.
+`cargo run --features driver` with `GPUI_KIT_DRIVER=stdin` lets a script click through the window and take screenshots; `MARSTEK_USERDATA` moves settings and log elsewhere.
